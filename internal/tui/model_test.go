@@ -650,3 +650,51 @@ func TestScrollKeepsTheCursorInTheWindow(t *testing.T) {
 		}
 	}
 }
+
+func isQuit(cmd tea.Cmd) bool {
+	if cmd == nil {
+		return false
+	}
+	_, ok := cmd().(tea.QuitMsg)
+	return ok
+}
+
+func TestCtrlCEscalatesFromCancelToForceStopToQuit(t *testing.T) {
+	m := ready(t)
+	m.batch = NewBatch(actions.Install, entries(t, "firefox"), testContext())
+	m.view = viewJobs
+	cancelled := false
+	m.cancel = func() { cancelled = true }
+	ctrlC := tea.KeyMsg{Type: tea.KeyCtrlC}
+
+	next, cmd := m.Update(ctrlC)
+	m = next.(Model)
+	if !cancelled || !m.batch.Cancelled || isQuit(cmd) {
+		t.Fatal("first ctrl+c should cancel, not quit")
+	}
+
+	next, cmd = m.Update(ctrlC)
+	m = next.(Model)
+	if !m.forceStopped || isQuit(cmd) {
+		t.Fatal("second ctrl+c should force-stop, not quit")
+	}
+
+	_, cmd = m.Update(ctrlC)
+	if !isQuit(cmd) {
+		t.Fatal("third ctrl+c should quit")
+	}
+}
+
+func TestQuitWorksOnceABatchIsCancelled(t *testing.T) {
+	m := ready(t)
+	m.batch = NewBatch(actions.Install, entries(t, "firefox"), testContext())
+	m.view = viewJobs
+	m.cancel = func() {}
+
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = next.(Model)
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	if !isQuit(cmd) {
+		t.Fatal("q should quit a cancelled batch that is stuck")
+	}
+}

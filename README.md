@@ -24,7 +24,8 @@
   install method (native, Flatpak, Snap, AUR, or the vendor's script).
 - **Repositories** *(TUI)* — every package your system's repositories offer,
   not just the curated ones. Packall reads the package lists your manager
-  already keeps on disk (pacman's sync databases, apt's package lists) and
+  already keeps on disk (pacman's sync databases, apt's package lists, dnf's
+  and zypper's metadata caches) and
   searches the AUR online when `yay` or `paru` is installed. Queue and install
   them exactly like catalogue apps.
 
@@ -33,7 +34,8 @@ if what you want is not there, press `tab` to run the same search across your
 repositories — the footer tells you how many matches are waiting.
 
 > The Repositories view reads indexes from disk, so it is only as fresh as
-> your last `sudo pacman -Sy` or `sudo apt update`. AUR packages are
+> your last `sudo pacman -Sy`, `sudo apt update`, `sudo dnf makecache` or
+> `sudo zypper refresh`. AUR packages are
 > user-submitted — read the PKGBUILD before installing.
 
 ## Keeping things up to date *(TUI)*
@@ -88,6 +90,14 @@ packall-tui self-update    # terminal app (or press P when the header says a new
 
 Add `--check` to only check. The AppImage and TUI binary are replaced in place;
 `.deb`/`.rpm` installs update through apt, dnf or zypper.
+
+`packall` is the desktop GUI and `packall-tui` the terminal UI, so use the command
+for the app you installed. To update everything installed, whatever its version
+(builds older than 0.4.0 have no `self-update`), re-run the installer:
+
+```bash
+curl -fsSL https://packall-website.pages.dev/install.sh | sh -s -- --update
+```
 
 ---
 

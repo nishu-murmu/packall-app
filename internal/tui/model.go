@@ -98,8 +98,10 @@ type Model struct {
 	jobIndex []int
 	events   <-chan runner.Event
 	cancel   context.CancelFunc
-	log      viewport.Model
-	spin     int
+	// forceStopped is set once ctrl+c has killed the batch outright.
+	forceStopped bool
+	log          viewport.Model
+	spin         int
 
 	// pending is the action waiting on a sudo prompt.
 	pending        actions.Action
@@ -314,12 +316,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // handleKey routes a keypress, giving the search box and the overlays first
 // refusal before the global bindings.
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// ctrl+c cancels a running batch, and otherwise quits.
+	// ctrl+c escalates while a batch runs: the first press cancels politely,
+	// the second kills every running command at once, the third quits. With
+	// nothing running it quits straight away.
 	if key.Matches(msg, m.keys.Cancel) {
 		if m.batch != nil && !m.batch.Finished && m.cancel != nil {
-			m.cancel()
-			m.batch.Cancelled = true
-			m.flash, m.flashAt = "cancelling…", time.Now()
+			switch {
+			case !m.batch.Cancelled:
+				m.cancel()
+				m.batch.Cancelled = true
+				m.flash, m.flashAt = "cancelling… ctrl+c again to force-stop", time.Now()
+			case !m.forceStopped:
+				runner.KillAll()
+				m.forceStopped = true
+				m.flash, m.flashAt = "force-stopped — ctrl+c again to quit", time.Now()
+			default:
+				runner.KillAll()
+				return m, tea.Quit
+			}
 			return m, nil
 		}
 		return m, tea.Quit
@@ -366,7 +380,13 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.startSelfUpdate()
 	case key.Matches(msg, m.keys.Quit):
 		if m.batch != nil && !m.batch.Finished {
-			m.flash, m.flashAt = "a batch is running — ctrl+c to cancel it first", time.Now()
+			// Once the user has cancelled, q is a way out too: kill what is
+			// left rather than leave it running after we exit.
+			if m.batch.Cancelled {
+				runner.KillAll()
+				return m, tea.Quit
+			}
+			m.flash, m.flashAt = "a batch is running — ctrl+c to cancel (twice to force-stop)", time.Now()
 			return m, nil
 		}
 		return m, tea.Quit
@@ -827,6 +847,7 @@ func (m Model) startPending() (tea.Model, tea.Cmd) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
+	m.forceStopped = false
 	m.events = runner.Runner{Env: runnerEnv()}.Run(ctx, jobs)
 
 	// The queue has been acted on; clear it so a second i does not repeat it.

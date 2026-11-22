@@ -77,7 +77,7 @@ func DefaultKeyMap() KeyMap {
 		Sidebar: key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "sidebar")),
 		Help:    key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
 		Escape:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
-		Cancel:  key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "cancel")),
+		Cancel:  key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "cancel · twice force-stop")),
 		Quit:    key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
 	}
 }

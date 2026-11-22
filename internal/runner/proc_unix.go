@@ -30,3 +30,13 @@ func terminate(cmd *exec.Cmd) {
 		_ = syscall.Kill(pgid, syscall.SIGKILL)
 	}
 }
+
+// kill sends SIGKILL to the child's whole process group, and to the child
+// itself in case it already left the group.
+func kill(cmd *exec.Cmd) {
+	if cmd.Process == nil {
+		return
+	}
+	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	_ = cmd.Process.Kill()
+}

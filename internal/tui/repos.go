@@ -153,7 +153,7 @@ func (m Model) viewRepos() string {
 		if r.err != nil {
 			msg += " — " + r.err.Error()
 		}
-		content = m.styles.Empty.Render(msg + "\n\nrun your manager's refresh (apt update, or pacman -Syu) and reopen Packall")
+		content = m.styles.Empty.Render(msg + "\n\nrefresh your package lists (sudo apt update, sudo pacman -Sy, sudo dnf makecache\nor sudo zypper refresh) and reopen Packall")
 	case q == "":
 		content = m.repoIntro()
 	case len(r.hits) == 0:

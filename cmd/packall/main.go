@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -28,26 +29,41 @@ import (
 // version is set at build time: -ldflags "-X main.version=v0.2.0".
 var version = "dev"
 
-const usage = `packall — a curated catalogue of Linux software
+// usage lists the commands; "%[1]s" is the binary name (see prog). Columns are
+// tab-separated and aligned by printUsage.
+var usageLines = []string{
+	"%[1]s\topen the terminal interface",
+	"%[1]s list [category]\tlist the catalogue, or one category",
+	"%[1]s categories\tlist the categories",
+	"%[1]s search <query>\tsearch by name, tag or description",
+	"%[1]s info <app>\tshow one app and how it installs here",
+	"%[1]s install <app>...\tinstall apps",
+	"%[1]s update <app>...\tupdate apps",
+	"%[1]s remove <app>...\tremove apps",
+	"%[1]s doctor\tshow what this machine is and what it has",
+	"%[1]s self-update [--check]\tupdate packall itself to the latest release",
+}
 
-usage:
-  packall                       open the terminal interface
-  packall list [category]       list the catalogue, or one category
-  packall categories            list the categories
-  packall search <query>        search by name, tag or description
-  packall info <app>            show one app and how it installs here
-  packall install <app>...      install apps
-  packall update <app>...       update apps
-  packall remove <app>...       remove apps
-  packall doctor                show what this machine is and what it has
-  packall self-update [--check] update packall itself to the latest release
+var optionLines = []string{
+	"-n, --dry-run\tprint the commands instead of running them",
+	"-y, --yes\tdo not ask for confirmation",
+	"-h, --help\tshow this help",
+	"-V, --version\tshow the version",
+}
 
-options:
-  -n, --dry-run                 print the commands instead of running them
-  -y, --yes                     do not ask for confirmation
-  -h, --help                    show this help
-  -V, --version                 show the version
-`
+func printUsage() {
+	fmt.Println("packall — a curated catalogue of Linux software")
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "\nusage:")
+	for _, l := range usageLines {
+		fmt.Fprintf(w, "  "+l+"\n", prog())
+	}
+	fmt.Fprintln(w, "\noptions:")
+	for _, l := range optionLines {
+		fmt.Fprintln(w, "  "+l)
+	}
+	w.Flush()
+}
 
 func main() {
 	args := os.Args[1:]
@@ -62,7 +78,7 @@ func main() {
 		case "-y", "--yes":
 			assumeYes = true
 		case "-h", "--help", "help":
-			fmt.Print(usage)
+			printUsage()
 			return
 		case "-V", "--version", "version":
 			fmt.Printf("packall %s\n", version)
@@ -76,21 +92,36 @@ func main() {
 
 	if len(rest) == 0 {
 		if err := runTUI(); err != nil {
-			fmt.Fprintln(os.Stderr, "packall:", err)
+			fmt.Fprintln(os.Stderr, prog()+":", err)
 			os.Exit(1)
 		}
 		return
 	}
 
 	if err := runCLI(rest, dryRun, assumeYes); err != nil {
-		fmt.Fprintln(os.Stderr, "packall:", err)
+		fmt.Fprintln(os.Stderr, prog()+":", err)
 		os.Exit(1)
 	}
+}
+
+// prog is the name this binary was invoked as: "packall-tui" when installed by
+// the installer, "packall" when built with `go install`. Help and error text
+// use it so the commands it suggests actually exist on this machine.
+func prog() string {
+	if len(os.Args) > 0 {
+		if name := filepath.Base(os.Args[0]); name != "" && name != "." && name != "/" {
+			return name
+		}
+	}
+	return "packall"
 }
 
 func runTUI() error {
 	p := tea.NewProgram(tui.New(), tea.WithAltScreen(), tea.WithMouseCellMotion())
 	_, err := p.Run()
+	// Commands run in their own process groups, so they would outlive us;
+	// whatever way the TUI ended, leave no package manager running behind it.
+	runner.KillAll()
 	return err
 }
 
@@ -125,7 +156,7 @@ func runCLI(args []string, dryRun, assumeYes bool) error {
 	case "remove", "uninstall":
 		return cmdAction(actions.Remove, rest, dryRun, assumeYes)
 	default:
-		return fmt.Errorf("unknown command %q — try `packall --help`", command)
+		return fmt.Errorf("unknown command %q — try `%s --help`", command, prog())
 	}
 }
 
@@ -142,7 +173,7 @@ func cmdList(args []string) error {
 	if len(args) > 0 {
 		entries = catalog.InCategory(args[0])
 		if len(entries) == 0 {
-			return fmt.Errorf("no category %q — try `packall categories`", args[0])
+			return fmt.Errorf("no category %q — try `%s categories`", args[0], prog())
 		}
 	}
 	return printEntries(entries)
@@ -176,7 +207,7 @@ func printEntries(entries []catalog.Entry) error {
 func cmdInfo(token string) error {
 	e, ok := catalog.Lookup(token)
 	if !ok {
-		return fmt.Errorf("no app %q — try `packall search %s`", token, token)
+		return fmt.Errorf("no app %q — try `%s search %s`", token, prog(), token)
 	}
 
 	host := distro.Detect()
@@ -370,7 +401,7 @@ func cmdSelfUpdate(args []string, dryRun, assumeYes bool) error {
 		return nil
 	}
 	if checkOnly {
-		fmt.Println("\nan update is available — run `packall-tui self-update`")
+		fmt.Printf("\nan update is available — run `%s self-update`\n", prog())
 		return nil
 	}
 

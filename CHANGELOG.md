@@ -18,8 +18,10 @@
   Arch does not support partial upgrades.
 - **Repositories view (TUI)** — press `2` to search every package the host's
   repositories offer, not just the curated catalogue: pacman's sync
-  databases, apt's package lists, and the AUR (searched online when `yay` or
-  `paru` is installed). Results queue and install through the same batch
+  databases, apt's package lists, dnf (Fedora, RHEL, Rocky, Alma) and zypper
+  (openSUSE), and the AUR (searched online when `yay` or `paru` is installed).
+  dnf is read through `dnf repoquery --cacheonly`, because Fedora's metadata
+  is zchunk; zypper's cached rpm-md files are read directly (gzip, zstd, xz). Results queue and install through the same batch
   runner as catalogue apps. Indexes are read straight from disk in pure Go,
   so no libalpm or libapt-pkg is linked.
 - **View tabs (TUI)** — the header now lists Catalogue, Repositories,
@@ -39,6 +41,14 @@
   (`scripts/set-version.mjs`); before this, 0.2.x and 0.3.0 binaries reported 0.1.0.
 - Package names from the repositories and the AUR are rejected if a shell
   would interpret them, since they end up in command lines.
+
+### Fixed
+
+- **TUI stuck on "cancelling…"** — a cancelled command that ignored SIGTERM (or
+  ran under sudo) kept the batch alive forever, and nothing could quit the TUI.
+  Cancelled commands are now SIGKILLed after 3 seconds; in the TUI a second
+  `ctrl+c` force-stops at once, a third quits, and `q` quits a cancelled batch.
+  Quitting never leaves a package manager running behind.
 
 ## 0.3.0
 
