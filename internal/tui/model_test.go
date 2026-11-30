@@ -651,31 +651,50 @@ func TestScrollKeepsTheCursorInTheWindow(t *testing.T) {
 	}
 }
 
-// A cancel that has not gone through yet must not trap the user: a second
-// ctrl+c quits.
-func TestSecondCtrlCQuitsWhileCancelling(t *testing.T) {
-	m := ready(t)
-	cancelled := 0
-	m.batch = &Batch{Jobs: []Job{{Label: "freeze-bin"}}, Active: 0}
-	m.cancel = func() { cancelled++ }
-	m.view = viewJobs
-
-	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	m = next.(Model)
-	if cancelled != 1 || !m.batch.Cancelled {
-		t.Fatal("the first ctrl+c did not cancel the batch")
-	}
-	if cmd != nil {
-		if _, quit := cmd().(tea.QuitMsg); quit {
-			t.Fatal("the first ctrl+c quit instead of cancelling")
-		}
-	}
-
-	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+func isQuit(cmd tea.Cmd) bool {
 	if cmd == nil {
-		t.Fatal("the second ctrl+c did nothing")
+		return false
 	}
-	if _, quit := cmd().(tea.QuitMsg); !quit {
-		t.Error("the second ctrl+c did not quit")
+	_, ok := cmd().(tea.QuitMsg)
+	return ok
+}
+
+func TestCtrlCEscalatesFromCancelToForceStopToQuit(t *testing.T) {
+	m := ready(t)
+	m.batch = NewBatch(actions.Install, entries(t, "firefox"), testContext())
+	m.view = viewJobs
+	cancelled := false
+	m.cancel = func() { cancelled = true }
+	ctrlC := tea.KeyMsg{Type: tea.KeyCtrlC}
+
+	next, cmd := m.Update(ctrlC)
+	m = next.(Model)
+	if !cancelled || !m.batch.Cancelled || isQuit(cmd) {
+		t.Fatal("first ctrl+c should cancel, not quit")
+	}
+
+	next, cmd = m.Update(ctrlC)
+	m = next.(Model)
+	if !m.forceStopped || isQuit(cmd) {
+		t.Fatal("second ctrl+c should force-stop, not quit")
+	}
+
+	_, cmd = m.Update(ctrlC)
+	if !isQuit(cmd) {
+		t.Fatal("third ctrl+c should quit")
+	}
+}
+
+func TestQuitWorksOnceABatchIsCancelled(t *testing.T) {
+	m := ready(t)
+	m.batch = NewBatch(actions.Install, entries(t, "firefox"), testContext())
+	m.view = viewJobs
+	m.cancel = func() {}
+
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = next.(Model)
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	if !isQuit(cmd) {
+		t.Fatal("q should quit a cancelled batch that is stuck")
 	}
 }

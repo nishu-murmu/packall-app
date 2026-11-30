@@ -201,17 +201,16 @@ func TestRunCancelSkipsTheRestOfTheBatch(t *testing.T) {
 		{ID: "next", Commands: []string{"echo never"}},
 	})
 
-	// Cancel once the first job has actually started. One reader only: with
-	// two, the collector could take the "started" line and the cancel would
-	// never happen.
+	// One reader only: cancel once the first job has actually started, and
+	// keep everything. (Two readers on the channel could each miss the line.)
 	done := make(chan []Event, 1)
 	go func() {
 		var events []Event
 		for ev := range ch {
-			events = append(events, ev)
 			if ev.Line == "started" {
 				cancel()
 			}
+			events = append(events, ev)
 		}
 		done <- events
 	}()
@@ -263,4 +262,68 @@ func asCommandError(err error, target **CommandError) bool {
 		*target = ce
 	}
 	return ok
+}
+
+// runUntilStarted runs one job, waits for it to print "started", and returns a
+// channel that yields every event once the batch ends.
+func runUntilStarted(t *testing.T, ctx context.Context, command string) <-chan []Event {
+	t.Helper()
+	ch := Runner{}.Run(ctx, []Job{{ID: "slow", Commands: []string{command}}})
+	started := make(chan struct{})
+	done := make(chan []Event, 1)
+	go func() {
+		var events []Event
+		for ev := range ch {
+			if ev.Line == "started" {
+				close(started)
+			}
+			events = append(events, ev)
+		}
+		done <- events
+	}()
+	select {
+	case <-started:
+	case <-time.After(10 * time.Second):
+		t.Fatal("command never started")
+	}
+	return done
+}
+
+func TestCancelKillsACommandThatIgnoresSIGTERM(t *testing.T) {
+	requireShell(t)
+	old := KillAfter
+	KillAfter = 300 * time.Millisecond
+	defer func() { KillAfter = old }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := runUntilStarted(t, ctx, `trap '' TERM; echo started; while :; do sleep 1; done`)
+	cancel()
+
+	select {
+	case events := <-done:
+		if got := statuses(events, 0); got[len(got)-1] != Skipped {
+			t.Errorf("job 0 = %v, want it skipped", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a command ignoring SIGTERM kept the batch running")
+	}
+}
+
+func TestKillAllStopsAtOnce(t *testing.T) {
+	requireShell(t)
+	old := KillAfter
+	KillAfter = time.Hour // only KillAll may stop it
+	defer func() { KillAfter = old }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := runUntilStarted(t, ctx, `trap '' TERM; echo started; while :; do sleep 1; done`)
+	cancel()
+	KillAll()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("KillAll did not stop the command")
+	}
 }

@@ -37,11 +37,13 @@ func terminate(cmd *exec.Cmd) {
 	_ = syscall.Kill(pgid, syscall.SIGCONT)
 }
 
-// kill is the last resort for a group that has not gone after terminate.
-// SIGKILL is delivered to stopped processes too.
+// kill sends SIGKILL to the child's whole process group, and to the child
+// itself in case it already left the group. SIGKILL reaches stopped processes
+// too, which SIGTERM does not until they are continued.
 func kill(cmd *exec.Cmd) {
 	if cmd.Process == nil {
 		return
 	}
 	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	_ = cmd.Process.Kill()
 }

@@ -64,10 +64,6 @@ type Event struct {
 	Done bool
 }
 
-// KillGrace is how long a cancelled command is given to exit after SIGTERM
-// before its whole process group is sent SIGKILL.
-var KillGrace = 3 * time.Second
-
 // Shell is the program commands are handed to. The catalogue stores shell
 // strings with pipes, quoting and || fallbacks, so they need a shell; sh is
 // enough and is everywhere.
@@ -149,6 +145,8 @@ func (r Runner) exec(ctx context.Context, index int, command string, out chan<- 
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	track(cmd)
+	defer untrack(cmd)
 
 	// Cancellation has to reach the group, so it cannot be left to
 	// exec.CommandContext, which signals the child alone.
@@ -163,7 +161,7 @@ func (r Runner) exec(ctx context.Context, index int, command string, out chan<- 
 			return
 		}
 
-		// Ask politely first.
+		// Ask politely first, so a manager can release its lock.
 		terminate(cmd)
 
 		// A process that ignores SIGTERM, or is stopped — sudo stopped by
@@ -172,7 +170,7 @@ func (r Runner) exec(ctx context.Context, index int, command string, out chan<- 
 		select {
 		case <-stop:
 			return
-		case <-time.After(KillGrace):
+		case <-time.After(KillAfter):
 		}
 		kill(cmd)
 
@@ -205,6 +203,27 @@ func (r Runner) exec(ctx context.Context, index int, command string, out chan<- 
 		return waitErr
 	}
 	return nil
+}
+
+// KillAfter is how long a cancelled command gets to exit after SIGTERM before
+// its process group is sent SIGKILL.
+var KillAfter = 3 * time.Second
+
+// running holds every command currently executing, so KillAll can reach them.
+var running sync.Map // *exec.Cmd -> struct{}
+
+func track(cmd *exec.Cmd)   { running.Store(cmd, struct{}{}) }
+func untrack(cmd *exec.Cmd) { running.Delete(cmd) }
+
+// KillAll sends SIGKILL to the process group of every running command, at
+// once, without the SIGTERM grace period. It is the force-stop for when a
+// cancel is taking too long, and what a UI calls before exiting so no package
+// manager is left running on its own.
+func KillAll() {
+	running.Range(func(k, _ any) bool {
+		kill(k.(*exec.Cmd))
+		return true
+	})
 }
 
 // CommandError is a command that ran and failed.

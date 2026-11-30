@@ -138,9 +138,9 @@ func cancelAndWait(t *testing.T, script string, limit time.Duration) time.Durati
 // nothing and the batch hung for ever.
 func TestCancelReachesStoppedProcess(t *testing.T) {
 	requireShell(t)
-	old := KillGrace
-	KillGrace = time.Minute // prove SIGCONT does it, not the SIGKILL fallback
-	defer func() { KillGrace = old }()
+	old := KillAfter
+	KillAfter = time.Minute // prove SIGCONT does it, not the SIGKILL fallback
+	defer func() { KillAfter = old }()
 
 	cancelAndWait(t, "echo started; kill -STOP $$; sleep 30", 5*time.Second)
 }
@@ -148,9 +148,9 @@ func TestCancelReachesStoppedProcess(t *testing.T) {
 // A command that ignores SIGTERM must still be stopped by a cancel.
 func TestCancelEscalatesToSIGKILL(t *testing.T) {
 	requireShell(t)
-	old := KillGrace
-	KillGrace = 200 * time.Millisecond
-	defer func() { KillGrace = old }()
+	old := KillAfter
+	KillAfter = 200 * time.Millisecond
+	defer func() { KillAfter = old }()
 
 	cancelAndWait(t, "trap '' TERM; echo started; sleep 30", 5*time.Second)
 }
@@ -162,9 +162,9 @@ func TestCancelDoesNotWaitOnEscapedPipeHolder(t *testing.T) {
 	if _, err := exec.LookPath("setsid"); err != nil {
 		t.Skip("setsid not available")
 	}
-	old := KillGrace
-	KillGrace = 200 * time.Millisecond
-	defer func() { KillGrace = old }()
+	old := KillAfter
+	KillAfter = 200 * time.Millisecond
+	defer func() { KillAfter = old }()
 
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "pid")
@@ -173,7 +173,7 @@ func TestCancelDoesNotWaitOnEscapedPipeHolder(t *testing.T) {
 	script := "setsid sh -c 'echo $$ > " + pidFile + "; exec sleep 30' & " +
 		"while [ ! -s " + pidFile + " ]; do sleep 0.05; done; echo started; wait"
 	took := cancelAndWait(t, script, 5*time.Second)
-	if took < KillGrace {
+	if took < KillAfter {
 		t.Logf("finished in %v, before the SIGKILL fallback", took)
 	}
 

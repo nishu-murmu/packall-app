@@ -4,7 +4,7 @@
 // No package manager library is linked. Every manager already keeps its whole
 // index on disk so it can work offline, and those files are simple formats:
 // pacman's sync databases are tarballs of small text files, apt's lists are
-// RFC 822 stanzas. Reading them directly keeps Packall a single pure-Go binary
+// RFC 822 stanzas, and dnf and zypper both cache rpm-md primary.xml files. Reading them directly keeps Packall a single pure-Go binary
 // that runs on any distro, where binding libalpm or libapt-pkg would tie each
 // build to one library version.
 package repo
@@ -16,7 +16,8 @@ import (
 
 // Pkg is one package a repository offers.
 type Pkg struct {
-	// Manager is the method that installs it: "pacman", "apt" or "aur". It is
+	// Manager is the method that installs it: "pacman", "apt", "dnf",
+	// "zypper" or "aur". It is
 	// the same id the host scan reports, so the command builder needs no
 	// translation.
 	Manager string
@@ -138,6 +139,8 @@ func Load() (*Index, error) {
 	for _, load := range []func() ([]Pkg, error){
 		func() ([]Pkg, error) { return LoadPacman(PacmanSyncDir) },
 		func() ([]Pkg, error) { return LoadApt(AptListsDir) },
+		func() ([]Pkg, error) { return LoadDnf(DnfCacheDirs) },
+		func() ([]Pkg, error) { return LoadZypper(ZypperRawDir) },
 	} {
 		pkgs, err := load()
 		if err != nil && firstErr == nil {
