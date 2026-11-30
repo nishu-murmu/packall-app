@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.1
+
+### Fixed
+
+- **TUI hung at a hidden sudo prompt on AUR installs** — `yay` and `paru` call
+  sudo themselves once the build is done, but because their commands never
+  say `sudo`, Packall did not ask for the password before starting. sudo then
+  tried to prompt underneath the UI, where nothing could be typed, and the
+  batch stalled. AUR helpers and `makepkg` now count as needing root, so the
+  password is asked for up front.
+- **A lost sudo credential hangs a batch no more** — while a privileged batch
+  runs, every `sudo` it calls is non-interactive (`sudo -n`). If the cached
+  password has expired, the command fails at once with "a password is
+  required" instead of waiting at a prompt nobody can see.
+- **The first `ctrl+c` now stops a stuck sudo** — a process paused while
+  trying to prompt ignored SIGTERM until it was resumed, so only the force-stop
+  could end it. Cancel now resumes the process group (SIGCONT) along with
+  SIGTERM, and stops waiting on output held open by a process that left the
+  group.
+
 ## 0.5.0
 
 ### Added
