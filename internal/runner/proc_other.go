@@ -13,3 +13,9 @@ func terminate(cmd *exec.Cmd) {
 		_ = cmd.Process.Kill()
 	}
 }
+
+func kill(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = cmd.Process.Kill()
+	}
+}

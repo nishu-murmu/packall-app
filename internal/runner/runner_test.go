@@ -201,18 +201,20 @@ func TestRunCancelSkipsTheRestOfTheBatch(t *testing.T) {
 		{ID: "next", Commands: []string{"echo never"}},
 	})
 
-	// Cancel once the first job has actually started.
+	// Cancel once the first job has actually started. One reader only: with
+	// two, the collector could take the "started" line and the cancel would
+	// never happen.
+	done := make(chan []Event, 1)
 	go func() {
+		var events []Event
 		for ev := range ch {
+			events = append(events, ev)
 			if ev.Line == "started" {
 				cancel()
-				return
 			}
 		}
+		done <- events
 	}()
-
-	done := make(chan []Event, 1)
-	go func() { done <- collect(ch) }()
 
 	select {
 	case events := <-done:

@@ -650,3 +650,32 @@ func TestScrollKeepsTheCursorInTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// A cancel that has not gone through yet must not trap the user: a second
+// ctrl+c quits.
+func TestSecondCtrlCQuitsWhileCancelling(t *testing.T) {
+	m := ready(t)
+	cancelled := 0
+	m.batch = &Batch{Jobs: []Job{{Label: "freeze-bin"}}, Active: 0}
+	m.cancel = func() { cancelled++ }
+	m.view = viewJobs
+
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = next.(Model)
+	if cancelled != 1 || !m.batch.Cancelled {
+		t.Fatal("the first ctrl+c did not cancel the batch")
+	}
+	if cmd != nil {
+		if _, quit := cmd().(tea.QuitMsg); quit {
+			t.Fatal("the first ctrl+c quit instead of cancelling")
+		}
+	}
+
+	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	if cmd == nil {
+		t.Fatal("the second ctrl+c did nothing")
+	}
+	if _, quit := cmd().(tea.QuitMsg); !quit {
+		t.Error("the second ctrl+c did not quit")
+	}
+}

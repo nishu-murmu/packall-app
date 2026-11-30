@@ -5,8 +5,11 @@ package runner
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -97,4 +100,86 @@ func TestTerminateSendsSIGTERMFirst(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Error("the command never saw SIGTERM, so it had no chance to clean up")
+}
+
+// cancelAndWait cancels the batch as soon as the command prints "started" and
+// reports how long the batch then took to finish.
+func cancelAndWait(t *testing.T, script string, limit time.Duration) time.Duration {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch := Runner{}.Run(ctx, []Job{{ID: "stuck", Commands: []string{script}}})
+
+	for ev := range ch {
+		if ev.Line == "started" {
+			break
+		}
+	}
+	start := time.Now()
+	cancel()
+
+	finished := make(chan struct{})
+	go func() {
+		for range ch {
+		}
+		close(finished)
+	}()
+	select {
+	case <-finished:
+		return time.Since(start)
+	case <-time.After(limit):
+		t.Fatalf("the batch was still running %v after cancel", limit)
+		return 0
+	}
+}
+
+// sudo prompting from a background process group gets stopped by SIGTTOU. A
+// stopped process keeps SIGTERM pending, so without a SIGCONT the cancel did
+// nothing and the batch hung for ever.
+func TestCancelReachesStoppedProcess(t *testing.T) {
+	requireShell(t)
+	old := KillGrace
+	KillGrace = time.Minute // prove SIGCONT does it, not the SIGKILL fallback
+	defer func() { KillGrace = old }()
+
+	cancelAndWait(t, "echo started; kill -STOP $$; sleep 30", 5*time.Second)
+}
+
+// A command that ignores SIGTERM must still be stopped by a cancel.
+func TestCancelEscalatesToSIGKILL(t *testing.T) {
+	requireShell(t)
+	old := KillGrace
+	KillGrace = 200 * time.Millisecond
+	defer func() { KillGrace = old }()
+
+	cancelAndWait(t, "trap '' TERM; echo started; sleep 30", 5*time.Second)
+}
+
+// A grandchild that left the process group can hold the output pipe open after
+// everything else is dead. The cancel must not wait on it.
+func TestCancelDoesNotWaitOnEscapedPipeHolder(t *testing.T) {
+	requireShell(t)
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("setsid not available")
+	}
+	old := KillGrace
+	KillGrace = 200 * time.Millisecond
+	defer func() { KillGrace = old }()
+
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "pid")
+	// Only say started once the escape has happened, or the cancel can land
+	// while the grandchild is still in the group.
+	script := "setsid sh -c 'echo $$ > " + pidFile + "; exec sleep 30' & " +
+		"while [ ! -s " + pidFile + " ]; do sleep 0.05; done; echo started; wait"
+	took := cancelAndWait(t, script, 5*time.Second)
+	if took < KillGrace {
+		t.Logf("finished in %v, before the SIGKILL fallback", took)
+	}
+
+	if b, err := os.ReadFile(pidFile); err == nil {
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	}
 }

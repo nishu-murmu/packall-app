@@ -309,6 +309,20 @@ func TestNeedsRoot(t *testing.T) {
 	if !apt.NeedsRoot() {
 		t.Error("a batch containing an apt install needs root")
 	}
+
+	// AUR helpers never say sudo, but call it themselves once the build is
+	// done. Missing this left sudo prompting underneath the UI, and the batch
+	// hung there.
+	for _, c := range []string{
+		"yay -S --needed --noconfirm freeze-bin",
+		"paru -Sua --noconfirm",
+		"cd /tmp/packall-bootstrap-yay && makepkg -si --noconfirm",
+	} {
+		b := &Batch{Jobs: []Job{{Command: []string{c}}}}
+		if !b.NeedsRoot() {
+			t.Errorf("%q needs root", c)
+		}
+	}
 }
 
 func TestFailuresListsWhatWentWrong(t *testing.T) {

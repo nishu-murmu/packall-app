@@ -577,3 +577,21 @@ func TestBuildForPackageInstallsAURPackagesWithTheHelper(t *testing.T) {
 		t.Errorf("= %v, want %v", got, want)
 	}
 }
+
+func TestNeedsRoot(t *testing.T) {
+	for command, want := range map[string]bool{
+		"sudo pacman -S --needed --noconfirm git":                      true,
+		`flatpak update --user -y x || sudo flatpak update --system x`: true,
+		"yay -S --needed --noconfirm freeze-bin":                       true,
+		"paru -Sua --noconfirm":                                        true,
+		"cd /tmp/x && makepkg -si --noconfirm":                         true,
+		"flatpak install --user -y --noninteractive flathub org.x.Y":   false,
+		"brew upgrade":                       false,
+		"curl -fsSL https://example.com/yay": false,
+		"pseudo-yay --help":                  false,
+	} {
+		if got := NeedsRoot(command); got != want {
+			t.Errorf("NeedsRoot(%q) = %v, want %v", command, got, want)
+		}
+	}
+}

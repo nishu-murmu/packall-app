@@ -660,3 +660,15 @@ func UpgradeAll(manager string, managers []Manager) []string {
 		return nil
 	}
 }
+
+// privileged matches a command that will ask sudo for root at some point. sudo
+// itself is the obvious case; the AUR helpers and makepkg are the ones that are
+// easy to miss, because they build as the user and only call sudo themselves
+// at the end, to hand the finished package to pacman.
+var privileged = regexp.MustCompile(`(?:^|[\s;&|(])(?:sudo|yay|paru|makepkg)(?:\s|$)`)
+
+// NeedsRoot reports whether a command will need administrator rights while it
+// runs, whether or not the word sudo appears in it.
+func NeedsRoot(command string) bool {
+	return privileged.MatchString(command)
+}

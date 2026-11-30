@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Status is where one job has got to.
@@ -62,6 +63,10 @@ type Event struct {
 	// Done is true on the single final event, after every job has finished.
 	Done bool
 }
+
+// KillGrace is how long a cancelled command is given to exit after SIGTERM
+// before its whole process group is sent SIGKILL.
+var KillGrace = 3 * time.Second
 
 // Shell is the program commands are handed to. The catalogue stores shell
 // strings with pipes, quoting and || fallbacks, so they need a shell; sh is
@@ -154,9 +159,32 @@ func (r Runner) exec(ctx context.Context, index int, command string, out chan<- 
 	go func() {
 		select {
 		case <-ctx.Done():
-			terminate(cmd)
 		case <-stop:
+			return
 		}
+
+		// Ask politely first.
+		terminate(cmd)
+
+		// A process that ignores SIGTERM, or is stopped — sudo stopped by
+		// SIGTTOU while trying to prompt, say — would hold the batch open
+		// for ever. Give the group a moment, then take it down for good.
+		select {
+		case <-stop:
+			return
+		case <-time.After(KillGrace):
+		}
+		kill(cmd)
+
+		// Anything still holding the output pipe now has left the group
+		// (a daemon that called setsid). Stop waiting on it: closing our end
+		// unblocks pump, and Wait can reap the child.
+		select {
+		case <-stop:
+			return
+		case <-time.After(time.Second):
+		}
+		_ = stdout.Close()
 	}()
 
 	pump(stdout, func(line string) {

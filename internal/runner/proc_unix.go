@@ -28,5 +28,20 @@ func terminate(cmd *exec.Cmd) {
 	// lock; SIGKILL during a dpkg run leaves the system needing --configure -a.
 	if err := syscall.Kill(pgid, syscall.SIGTERM); err != nil {
 		_ = syscall.Kill(pgid, syscall.SIGKILL)
+		return
 	}
+	// A stopped process does not act on SIGTERM until it is continued; it
+	// just keeps the signal pending. sudo ends up stopped when it tries to
+	// prompt from a background process group, so wake the group as a shell
+	// does when it kills a stopped job.
+	_ = syscall.Kill(pgid, syscall.SIGCONT)
+}
+
+// kill is the last resort for a group that has not gone after terminate.
+// SIGKILL is delivered to stopped processes too.
+func kill(cmd *exec.Cmd) {
+	if cmd.Process == nil {
+		return
+	}
+	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 }

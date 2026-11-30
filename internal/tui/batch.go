@@ -277,12 +277,14 @@ func (b *Batch) Failures() []Job {
 	return out
 }
 
-// NeedsRoot reports whether any command in the batch uses sudo, which is what
-// decides whether to prime the password before starting.
+// NeedsRoot reports whether any command in the batch will need root, which is
+// what decides whether to prime the password before starting. AUR helpers count
+// even though they are run without sudo: they call it themselves once the build
+// is done, and a prompt from there would land underneath the UI.
 func (b *Batch) NeedsRoot() bool {
 	for _, j := range b.Jobs {
 		for _, c := range j.Command {
-			if strings.Contains(c, "sudo ") {
+			if actions.NeedsRoot(c) {
 				return true
 			}
 		}

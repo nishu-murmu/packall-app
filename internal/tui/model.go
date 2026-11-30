@@ -11,6 +11,7 @@ package tui
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -98,6 +99,8 @@ type Model struct {
 	jobIndex []int
 	events   <-chan runner.Event
 	cancel   context.CancelFunc
+	// sudoShim is the directory holding the batch's non-prompting sudo, or "".
+	sudoShim string
 	log      viewport.Model
 	spin     int
 
@@ -284,6 +287,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.syncLog()
 		}
 		m.events = nil
+		removeSudoShim(m.sudoShim)
+		m.sudoShim = ""
 		// A bootstrap batch installed a new tool; re-probe so the host picks it up.
 		if m.batch != nil && m.batch.NeedsRefresh {
 			m.host = distro.Refresh()
@@ -314,14 +319,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // handleKey routes a keypress, giving the search box and the overlays first
 // refusal before the global bindings.
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// ctrl+c cancels a running batch, and otherwise quits.
+	// ctrl+c cancels a running batch, and otherwise quits. A second ctrl+c
+	// while the cancel is still going through quits anyway: the runner takes
+	// the process group down on its own, and nobody should be trapped in the
+	// UI waiting for that.
 	if key.Matches(msg, m.keys.Cancel) {
-		if m.batch != nil && !m.batch.Finished && m.cancel != nil {
+		if m.batch != nil && !m.batch.Finished && m.cancel != nil && !m.batch.Cancelled {
 			m.cancel()
 			m.batch.Cancelled = true
-			m.flash, m.flashAt = "cancelling…", time.Now()
+			m.flash, m.flashAt = "cancelling… ctrl+c again to quit", time.Now()
 			return m, nil
 		}
+		if m.cancel != nil {
+			m.cancel()
+		}
+		removeSudoShim(m.sudoShim)
 		return m, tea.Quit
 	}
 
@@ -825,9 +837,21 @@ func (m Model) startPending() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	env := runnerEnv()
+	if batch.NeedsRoot() {
+		// The credential was cached by the prompt before the batch; every sudo
+		// from here on must use it or fail, never prompt. A prompt from a
+		// child would be drawn underneath the UI, where nobody can answer it,
+		// and would stall the batch.
+		if dir, err := newSudoShim(); err == nil {
+			m.sudoShim = dir
+			env = append(env, "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		}
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
-	m.events = runner.Runner{Env: runnerEnv()}.Run(ctx, jobs)
+	m.events = runner.Runner{Env: env}.Run(ctx, jobs)
 
 	// The queue has been acted on; clear it so a second i does not repeat it.
 	m.queue = map[string]bool{}

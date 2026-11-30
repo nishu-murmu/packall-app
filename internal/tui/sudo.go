@@ -2,7 +2,10 @@ package tui
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -62,4 +65,43 @@ func sudoKeepaliveCmd(ctx context.Context) tea.Cmd {
 func SudoAvailable() bool {
 	_, err := exec.LookPath("sudo")
 	return err == nil
+}
+
+// newSudoShim writes a directory holding a `sudo` that never prompts, for the
+// front of a privileged batch's PATH. It execs the real sudo with -n, so a
+// command that finds the cached credential gone fails at once with "a password
+// is required" instead of waiting at a prompt nobody can see.
+//
+// This matters most for AUR helpers: yay and paru run sudo themselves, after
+// the build, and look it up on PATH. Unlike the GUI's old shim, no password is
+// involved — the file is one exec line.
+func newSudoShim() (string, error) {
+	real, err := exec.LookPath("sudo")
+	if err != nil {
+		return "", err
+	}
+	if real, err = filepath.Abs(real); err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp("", "packall-sudo-")
+	if err != nil {
+		return "", err
+	}
+	script := "#!/bin/sh\nexec " + shellQuote(real) + " -n \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "sudo"), []byte(script), 0o700); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", err
+	}
+	return dir, nil
+}
+
+// removeSudoShim deletes a directory made by newSudoShim; "" is a no-op.
+func removeSudoShim(dir string) {
+	if dir != "" {
+		_ = os.RemoveAll(dir)
+	}
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
