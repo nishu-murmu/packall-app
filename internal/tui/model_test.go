@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/nishu-murmu/packall/catalog"
-	"github.com/nishu-murmu/packall/internal/actions"
+	"github.com/nishu-murmu/packall-app/catalog"
+	"github.com/nishu-murmu/packall-app/internal/actions"
 )
 
 // ready returns a model sized like an ordinary terminal, with a host already

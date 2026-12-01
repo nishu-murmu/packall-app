@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Self-update is a flag now** — `packall --update` and `packall-tui --update`
+  (add `--check` to only check) replace the `self-update` subcommand.
+- **Repository renamed to `nishu-murmu/packall-app`** — self-update, links and
+  the Go module path (`go install github.com/nishu-murmu/packall-app/cmd/packall@latest`)
+  follow it. The website moved to https://packall.pages.dev.
+
+### Fixed
+
+- **Self-update could not find new releases** — it still asked GitHub for the
+  old repository name. Installs of 0.5.1 and older need one re-run of the
+  install command to pick up this fix.
+
 ## 0.5.1
 
 ### Fixed

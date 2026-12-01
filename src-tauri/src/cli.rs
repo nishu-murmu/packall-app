@@ -12,6 +12,17 @@ pub fn handle_cli(args: &[String]) {
         return;
     }
 
+    // `--update` is a flag, not a subcommand: `packall --update [--check]`.
+    if args.iter().any(|a| a == "--update" || a == "-u") {
+        let rest: Vec<String> = args
+            .iter()
+            .filter(|a| *a != "--update" && *a != "-u")
+            .cloned()
+            .collect();
+        handle_self_update(&rest);
+        return;
+    }
+
     let subcmd = args[0].as_str();
     let rest = &args[1..];
 
@@ -30,7 +41,6 @@ pub fn handle_cli(args: &[String]) {
                 crate::self_update::CURRENT_VERSION
             );
         }
-        "self-update" | "selfupdate" | "upgrade-self" => handle_self_update(rest),
         _ => {
             eprintln!(
                 "Unknown command: '{}'. Run 'packall help' for usage.",
@@ -67,9 +77,12 @@ COMMANDS:
     update, upgrade [packages..] Update specified packages or run full system upgrade
     scan, detect                 Scan host for package managers and count installed packages
     categories, cat              List all categories with package counts
-    self-update [--check]        Update Packall itself to the latest release
     gui                          Explicitly launch the desktop GUI
     help, --help, -h             Print this help message
+
+OPTIONS:
+    -u, --update                 Update Packall itself to the latest release
+        --check                  With --update: only check for a newer release
 
 EXAMPLES:
     packall ls --installed
@@ -491,7 +504,11 @@ fn handle_categories() {
 
 fn handle_self_update(args: &[String]) {
     use crate::self_update::{apply_appimage, check};
-    let check_only = args.iter().any(|a| a == "--check" || a == "-c");
+    if let Some(bad) = args.iter().find(|a| *a != "--check" && *a != "-c") {
+        eprintln!("--update takes only --check, not '{}'", bad);
+        std::process::exit(2);
+    }
+    let check_only = !args.is_empty();
 
     println!("Installed: {}", crate::self_update::CURRENT_VERSION);
     let info = match check() {
@@ -508,7 +525,7 @@ fn handle_self_update(args: &[String]) {
         return;
     }
     if check_only {
-        println!("\nAn update is available. Run: packall self-update");
+        println!("\nAn update is available. Run: packall --update");
         return;
     }
 

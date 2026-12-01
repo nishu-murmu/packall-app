@@ -1,4 +1,4 @@
-module github.com/nishu-murmu/packall
+module github.com/nishu-murmu/packall-app
 
 go 1.24.7
 

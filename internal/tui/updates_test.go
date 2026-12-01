@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nishu-murmu/packall/internal/actions"
-	"github.com/nishu-murmu/packall/internal/distro"
-	"github.com/nishu-murmu/packall/internal/runner"
+	"github.com/nishu-murmu/packall-app/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/distro"
+	"github.com/nishu-murmu/packall-app/internal/runner"
 )
 
 var sampleUpdates = []distro.Upgrade{

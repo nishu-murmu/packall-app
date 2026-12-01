@@ -20,23 +20,23 @@
 ## Install
 
 ```bash
-curl -fsSL https://packall-website.pages.dev/install.sh | sh                 # desktop app: packall
-curl -fsSL https://packall-website.pages.dev/install.sh | sh -s -- --tui     # terminal app: packall-tui
+curl -fsSL https://packall.pages.dev/install.sh | sh                 # desktop app: packall
+curl -fsSL https://packall.pages.dev/install.sh | sh -s -- --tui     # terminal app: packall-tui
 ```
 
-`.deb`, `.rpm`, AppImage and the TUI tarball are on the [Releases](https://github.com/nishu-murmu/packall/releases) page.
+`.deb`, `.rpm`, AppImage and the TUI tarball are on the [Releases](https://github.com/nishu-murmu/packall-app/releases) page.
 
 ## Update
 
 ```bash
-packall self-update        # desktop app (also offered on launch and in About)
-packall-tui self-update    # terminal app (or press P when a new version is out)
+packall --update           # desktop app (also offered on launch and in About)
+packall-tui --update       # terminal app (or press P when a new version is out)
 ```
 
-Add `--check` to only check. For builds older than 0.4.0, or to update everything at once:
+Add `--check` to only check. For builds 0.5.1 and older (they still look for releases under the old repo name), or to update everything at once:
 
 ```bash
-curl -fsSL https://packall-website.pages.dev/install.sh | sh -s -- --update
+curl -fsSL https://packall.pages.dev/install.sh | sh -s -- --update
 ```
 
 ## Features

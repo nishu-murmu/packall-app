@@ -28,16 +28,16 @@ Both share the same catalogue and the same distro detection logic.
 
 ```bash
 # Desktop app (GUI)
-curl -fsSL https://packall-website.pages.dev/install.sh | sh
+curl -fsSL https://packall.pages.dev/install.sh | sh
 
 # Terminal app (TUI)
-curl -fsSL https://packall-website.pages.dev/install.sh | sh -s -- --tui
+curl -fsSL https://packall.pages.dev/install.sh | sh -s -- --tui
 ```
 
 Or build from source:
 
 ```bash
-git clone https://github.com/nishu-murmu/packall.git && cd packall
+git clone https://github.com/nishu-murmu/packall-app.git && cd packall
 go build -o packall ./cmd/packall && ./packall
 ```
 
@@ -150,4 +150,4 @@ The same works for Snap and AUR helpers. On Arch, it can bootstrap `yay` from so
 
 Packall is open source under AGPL-3.0. I'm actively working on expanding the catalogue, improving distro coverage, and polishing the install experience. Contributions are welcome — especially new catalogue entries and distro-specific package name corrections.
 
-Check it out: [github.com/nishu-murmu/packall](https://github.com/nishu-murmu/packall)
+Check it out: [github.com/nishu-murmu/packall-app](https://github.com/nishu-murmu/packall-app)

@@ -9,10 +9,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/nishu-murmu/packall/catalog"
-	"github.com/nishu-murmu/packall/internal/actions"
-	"github.com/nishu-murmu/packall/internal/distro"
-	"github.com/nishu-murmu/packall/internal/runner"
+	"github.com/nishu-murmu/packall-app/catalog"
+	"github.com/nishu-murmu/packall-app/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/distro"
+	"github.com/nishu-murmu/packall-app/internal/runner"
 )
 
 // confirmWindow is how long a first U waits for the second one. Upgrading the

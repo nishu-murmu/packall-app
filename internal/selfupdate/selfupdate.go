@@ -20,7 +20,7 @@ import (
 )
 
 // Repo is the GitHub repository releases are published to.
-const Repo = "nishu-murmu/packall"
+const Repo = "nishu-murmu/packall-app"
 
 // AssetName is the TUI tarball attached to every release.
 const AssetName = "packall-tui-linux-amd64.tar.gz"

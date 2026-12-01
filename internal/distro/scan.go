@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nishu-murmu/packall/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/actions"
 )
 
 // scanTimeout bounds one manager's query. `dpkg-query -W` on a large install is

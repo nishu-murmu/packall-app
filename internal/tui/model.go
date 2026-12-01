@@ -22,11 +22,11 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/nishu-murmu/packall/catalog"
-	"github.com/nishu-murmu/packall/internal/actions"
-	"github.com/nishu-murmu/packall/internal/distro"
-	"github.com/nishu-murmu/packall/internal/repo"
-	"github.com/nishu-murmu/packall/internal/runner"
+	"github.com/nishu-murmu/packall-app/catalog"
+	"github.com/nishu-murmu/packall-app/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/distro"
+	"github.com/nishu-murmu/packall-app/internal/repo"
+	"github.com/nishu-murmu/packall-app/internal/runner"
 )
 
 type view int

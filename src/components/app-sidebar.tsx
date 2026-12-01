@@ -144,7 +144,7 @@ export function AppSidebar() {
           shortcut="?"
         />
         <a
-          href="https://github.com/nishu-murmu/packall"
+          href="https://github.com/nishu-murmu/packall-app"
           target="_blank"
           rel="noopener noreferrer"
           className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-sidebar-foreground/70 transition-all duration-200 hover:bg-sidebar-accent/40 hover:text-sidebar-accent-foreground"

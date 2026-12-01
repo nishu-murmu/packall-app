@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nishu-murmu/packall/catalog"
-	"github.com/nishu-murmu/packall/internal/actions"
-	"github.com/nishu-murmu/packall/internal/runner"
+	"github.com/nishu-murmu/packall-app/catalog"
+	"github.com/nishu-murmu/packall-app/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/runner"
 )
 
 // maxLinesPerJob caps the log kept per job. A full apt dist-upgrade prints tens

@@ -61,7 +61,7 @@ export function AboutView() {
         </div>
         <div className="relative flex flex-wrap items-center justify-center gap-2 mt-2">
           <a
-            href="https://github.com/nishu-murmu/packall"
+            href="https://github.com/nishu-murmu/packall-app"
             target="_blank"
             rel="noopener noreferrer"
             className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 backdrop-blur-md px-4 py-2 text-xs font-semibold shadow-sm transition-all hover:bg-accent hover:border-primary/40 hover:text-foreground"

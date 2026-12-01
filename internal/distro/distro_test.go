@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nishu-murmu/packall/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/actions"
 )
 
 func TestClassifyKnownDistros(t *testing.T) {

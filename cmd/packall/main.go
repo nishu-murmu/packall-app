@@ -18,12 +18,12 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/nishu-murmu/packall/catalog"
-	"github.com/nishu-murmu/packall/internal/actions"
-	"github.com/nishu-murmu/packall/internal/distro"
-	"github.com/nishu-murmu/packall/internal/runner"
-	"github.com/nishu-murmu/packall/internal/selfupdate"
-	"github.com/nishu-murmu/packall/internal/tui"
+	"github.com/nishu-murmu/packall-app/catalog"
+	"github.com/nishu-murmu/packall-app/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/distro"
+	"github.com/nishu-murmu/packall-app/internal/runner"
+	"github.com/nishu-murmu/packall-app/internal/selfupdate"
+	"github.com/nishu-murmu/packall-app/internal/tui"
 )
 
 // version is set at build time: -ldflags "-X main.version=v0.2.0".
@@ -41,10 +41,11 @@ var usageLines = []string{
 	"%[1]s update <app>...\tupdate apps",
 	"%[1]s remove <app>...\tremove apps",
 	"%[1]s doctor\tshow what this machine is and what it has",
-	"%[1]s self-update [--check]\tupdate packall itself to the latest release",
 }
 
 var optionLines = []string{
+	"-u, --update\tupdate packall itself to the latest release",
+	"    --check\twith --update: only check for a newer release",
 	"-n, --dry-run\tprint the commands instead of running them",
 	"-y, --yes\tdo not ask for confirmation",
 	"-h, --help\tshow this help",
@@ -69,10 +70,14 @@ func main() {
 	args := os.Args[1:]
 
 	// Flags can come before or after the subcommand.
-	var dryRun, assumeYes bool
+	var dryRun, assumeYes, selfUpdate, checkOnly bool
 	var rest []string
 	for _, a := range args {
 		switch a {
+		case "-u", "--update":
+			selfUpdate = true
+		case "--check":
+			checkOnly = true
 		case "-n", "--dry-run":
 			dryRun = true
 		case "-y", "--yes":
@@ -89,6 +94,18 @@ func main() {
 	}
 
 	tui.Version = version
+
+	if selfUpdate || checkOnly {
+		if len(rest) > 0 {
+			fmt.Fprintf(os.Stderr, "%s: --update takes no command, got %q\n", prog(), rest[0])
+			os.Exit(2)
+		}
+		if err := cmdSelfUpdate(checkOnly || dryRun, assumeYes); err != nil {
+			fmt.Fprintln(os.Stderr, prog()+":", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if len(rest) == 0 {
 		if err := runTUI(); err != nil {
@@ -147,8 +164,6 @@ func runCLI(args []string, dryRun, assumeYes bool) error {
 		return cmdInfo(rest[0])
 	case "doctor":
 		return cmdDoctor()
-	case "self-update", "selfupdate", "upgrade-self":
-		return cmdSelfUpdate(rest, dryRun, assumeYes)
 	case "install":
 		return cmdAction(actions.Install, rest, dryRun, assumeYes)
 	case "update", "upgrade":
@@ -375,17 +390,7 @@ func cmdAction(action actions.Action, names []string, dryRun, assumeYes bool) er
 }
 
 // cmdSelfUpdate replaces this binary with the latest release's.
-func cmdSelfUpdate(args []string, dryRun, assumeYes bool) error {
-	checkOnly := dryRun
-	for _, a := range args {
-		switch a {
-		case "--check", "-c":
-			checkOnly = true
-		default:
-			return fmt.Errorf("self-update takes only --check, not %q", a)
-		}
-	}
-
+func cmdSelfUpdate(checkOnly, assumeYes bool) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -401,7 +406,7 @@ func cmdSelfUpdate(args []string, dryRun, assumeYes bool) error {
 		return nil
 	}
 	if checkOnly {
-		fmt.Printf("\nan update is available — run `%s self-update`\n", prog())
+		fmt.Printf("\nan update is available — run `%s --update`\n", prog())
 		return nil
 	}
 

@@ -14,7 +14,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const REPO: &str = "nishu-murmu/packall";
+pub const REPO: &str = "nishu-murmu/packall-app";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

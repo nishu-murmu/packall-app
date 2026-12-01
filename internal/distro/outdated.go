@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nishu-murmu/packall/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/actions"
 )
 
 // checkTimeout bounds one manager's update check. Unlike the installed scan,

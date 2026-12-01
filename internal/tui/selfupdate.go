@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/nishu-murmu/packall/internal/selfupdate"
+	"github.com/nishu-murmu/packall-app/internal/selfupdate"
 )
 
 // Version is the running build's version, set by main from its ldflags value.

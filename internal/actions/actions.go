@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/nishu-murmu/packall/catalog"
+	"github.com/nishu-murmu/packall-app/catalog"
 )
 
 // Action is what to do with an entry.

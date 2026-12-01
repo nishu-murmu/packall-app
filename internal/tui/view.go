@@ -6,10 +6,10 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/nishu-murmu/packall/catalog"
-	"github.com/nishu-murmu/packall/internal/actions"
-	"github.com/nishu-murmu/packall/internal/distro"
-	"github.com/nishu-murmu/packall/internal/runner"
+	"github.com/nishu-murmu/packall-app/catalog"
+	"github.com/nishu-murmu/packall-app/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/distro"
+	"github.com/nishu-murmu/packall-app/internal/runner"
 )
 
 // Layout constants. Everything else is derived from the terminal size, so the

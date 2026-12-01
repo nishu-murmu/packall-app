@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nishu-murmu/packall/internal/actions"
+	"github.com/nishu-murmu/packall-app/internal/actions"
 )
 
 // Info is everything detection found out about the host.

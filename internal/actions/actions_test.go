@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nishu-murmu/packall/catalog"
+	"github.com/nishu-murmu/packall-app/catalog"
 )
 
 // mgr builds a detected package manager, as internal/distro would report it.
