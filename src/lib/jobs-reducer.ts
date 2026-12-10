@@ -1,3 +1,4 @@
+import { isMirrorFailure, syncCommands } from "./mirrors"
 import type { Batch, Job, JobEvent } from "./types"
 
 const MAX_LOG_LINES = 400
@@ -45,9 +46,12 @@ export function applyJobEvent(batch: Batch, ev: JobEvent): Batch {
       return updateJob(batch, ev.job_id, (j) => {
         if (ev.success) return { ...j, status: "success", percent: 100 }
         if (ev.cancelled) return { ...j, status: "cancelled", percent: null }
-        const hint = friendlyError(j.log)
+        const mirrorFailure = isMirrorFailure(j.log) && syncCommands(j.method).length > 0
+        const hint = mirrorFailure
+          ? "Download failed: the package database is out of date or a mirror is broken"
+          : friendlyError(j.log)
         const lastLine = [...j.log].reverse().find((l) => l.trim() && !l.startsWith("$ "))
-        return { ...j, status: "failed", percent: null, error: hint ?? lastLine ?? "Command failed" }
+        return { ...j, status: "failed", percent: null, mirrorFailure, error: hint ?? lastLine ?? "Command failed" }
       })
 
     case "batch_done":

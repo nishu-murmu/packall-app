@@ -41,6 +41,9 @@ func (j Job) Last() string {
 type Batch struct {
 	Action actions.Action
 	Jobs   []Job
+	// Title replaces the action as the heading, for batches that are not a
+	// plain install, update or remove (a mirror refresh, a retry).
+	Title string
 
 	// Active is the index of the running job, or -1.
 	Active int

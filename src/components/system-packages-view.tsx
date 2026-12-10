@@ -13,6 +13,7 @@ import {
   Package,
   Plus,
   ArrowUpCircle,
+  Globe,
 } from "lucide-react"
 import { updateKey, updateQueueId } from "@/lib/actions"
 import { VersionChange } from "@/components/updates-view"
@@ -33,6 +34,8 @@ export function SystemPackagesView() {
     setSystemNavIds,
     updatesByKey,
     setView,
+    refreshMirrors,
+    canRefreshMirrors,
   } = useAppState()
 
   const updateFor = React.useCallback(
@@ -153,6 +156,18 @@ export function SystemPackagesView() {
               <RefreshCw className={cn("size-3.5", isLoadingSystem && "animate-spin")} />
               Scan Host
             </Button>
+            {canRefreshMirrors && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refreshMirrors()}
+                title="Downloads failing? Switch to fresh, working mirrors"
+                className="gap-1.5 text-xs h-8 rounded-xl"
+              >
+                <Globe className="size-3.5" />
+                Refresh Mirrors
+              </Button>
+            )}
 
           </div>
         </div>

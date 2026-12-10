@@ -382,6 +382,20 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
+	// A finished batch that failed on a stale index or a broken mirror offers
+	// r to sync and retry, and m to switch mirrors first.
+	if m.view == viewJobs && m.batch != nil && m.batch.Finished && len(m.batch.MirrorFailures()) > 0 {
+		switch {
+		case key.Matches(msg, m.keys.Retry):
+			return m.retry(false)
+		case key.Matches(msg, m.keys.Mirrors):
+			return m.retry(true)
+		}
+	}
+	if m.view == viewManagers && key.Matches(msg, m.keys.Mirrors) {
+		return m.refreshMirrors()
+	}
+
 	switch {
 	case key.Matches(msg, m.keys.SelfUpdate):
 		return m.startSelfUpdate()

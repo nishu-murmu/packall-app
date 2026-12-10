@@ -178,11 +178,17 @@ export interface Job {
   method?: string
   log: string[]
   error?: string
+  /** The commands the job ran, kept so a failed job can be retried. */
+  commands?: string[]
+  /** The job failed downloading: a stale package index or a broken mirror. */
+  mirrorFailure?: boolean
 }
 
 export interface Batch {
   id: string
   action: BatchAction
+  /** Heading for batches that are not a plain install/update/remove. */
+  title?: string
   jobs: Job[]
   done: boolean
   startedAt: number

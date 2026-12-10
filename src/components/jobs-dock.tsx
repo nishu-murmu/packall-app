@@ -13,7 +13,7 @@ const DONE = { install: "Installed", update: "Updated", remove: "Removed" } as c
  * Expand for per-package status and logs. Sits above the details drawer.
  */
 export function JobsDock() {
-  const { batches, cancelBatch, dismissBatch } = useAppState()
+  const { batches, cancelBatch, dismissBatch, retryBatch, canRefreshMirrors } = useAppState()
   if (batches.length === 0) return null
 
   return (
@@ -24,13 +24,27 @@ export function JobsDock() {
           batch={batch}
           onCancel={() => void cancelBatch(batch.id)}
           onDismiss={() => dismissBatch(batch.id)}
+          onRetry={(mirrors) => void retryBatch(batch.id, mirrors)}
+          canRefreshMirrors={canRefreshMirrors}
         />
       ))}
     </div>
   )
 }
 
-function BatchCard({ batch, onCancel, onDismiss }: { batch: Batch; onCancel: () => void; onDismiss: () => void }) {
+function BatchCard({
+  batch,
+  onCancel,
+  onDismiss,
+  onRetry,
+  canRefreshMirrors,
+}: {
+  batch: Batch
+  onCancel: () => void
+  onDismiss: () => void
+  onRetry: (refreshMirrors: boolean) => void
+  canRefreshMirrors: boolean
+}) {
   const [open, setOpen] = React.useState(false)
   const percent = batchProgress(batch)
   const c = batchCounts(batch)
@@ -48,13 +62,16 @@ function BatchCard({ batch, onCancel, onDismiss }: { batch: Batch; onCancel: () 
   const current = batch.jobs.find((j) => j.status === "running")
 
   let title: string
-  if (active) title = `${VERB[batch.action]} ${current?.name ?? "…"}${work > 1 ? ` · ${c.success + c.failed + c.cancelled + 1}/${work}` : ""}`
+  if (active && batch.title) title = `${batch.title} · ${current?.name ?? "…"}`
+  else if (active) title = `${VERB[batch.action]} ${current?.name ?? "…"}${work > 1 ? ` · ${c.success + c.failed + c.cancelled + 1}/${work}` : ""}`
   else if (c.failed > 0) title = `${c.failed} failed${c.success ? `, ${c.success} done` : ""}`
   else if (c.cancelled > 0) title = "Cancelled"
   else if (work === 0) title = "Nothing to do"
+  else if (batch.title) title = `${batch.title} — done`
   else title = `${DONE[batch.action]} ${work > 1 ? `${c.success} apps` : (batch.jobs.find((j) => j.status === "success")?.name ?? "")}`
 
   const failed = !active && c.failed > 0
+  const mirrorFailed = batch.done && batch.jobs.some((j) => j.status === "failed" && j.mirrorFailure && j.commands?.length)
 
   return (
     <section
@@ -99,6 +116,30 @@ function BatchCard({ batch, onCancel, onDismiss }: { batch: Batch; onCancel: () 
           )}
         </div>
       </div>
+
+      {mirrorFailed && (
+        <div className="border-t border-border px-3 py-2">
+          <p className="text-xs text-muted-foreground">
+            Downloads failed: the package database is out of date or a mirror is broken.
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button
+              onClick={() => onRetry(false)}
+              className="rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Sync &amp; retry
+            </button>
+            {canRefreshMirrors && (
+              <button
+                onClick={() => onRetry(true)}
+                className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
+              >
+                Refresh mirrors &amp; retry
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {open && (
         <ul className="max-h-56 divide-y divide-border overflow-y-auto border-t border-border text-sm">

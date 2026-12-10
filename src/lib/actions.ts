@@ -49,7 +49,7 @@ export const DISTRO_FILTERS: { id: DistroFilter; label: string; hint: string }[]
 export function familyFromDistro(info: DistroInfo | null): DistroFamily {
   if (!info) return "other"
   if (info.family) return info.family
-  const id = info.id.toLowerCase()
+  const id = (info.id ?? "").toLowerCase()
   if (["arch", "manjaro", "endeavouros", "garuda", "artix", "cachyos"].includes(id)) return "arch"
   if (["debian", "ubuntu", "linuxmint", "pop", "elementary", "zorin", "kali"].includes(id)) return "debian"
   if (["fedora", "rhel", "centos", "almalinux", "rocky", "nobara"].includes(id)) return "fedora"

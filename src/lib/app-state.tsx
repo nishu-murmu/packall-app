@@ -39,6 +39,7 @@ import {
   pickOption,
   type PickContext,
 } from "@/lib/actions"
+import { refreshMirrorsCommands, syncCommands, syncLabel } from "@/lib/mirrors"
 import { toast } from "sonner"
 
 interface AppState {
@@ -123,6 +124,12 @@ interface AppState {
   checkAppUpdate: (opts?: { notify?: boolean }) => Promise<void>
   /** Update Packall itself the way it was installed. */
   updatePackall: () => Promise<void>
+  /** Retry a batch's failed downloads after syncing, optionally refreshing mirrors first. */
+  retryBatch: (batchId: string, refreshMirrors: boolean) => Promise<void>
+  /** Switch the host to fresh, working mirrors. */
+  refreshMirrors: () => Promise<void>
+  /** Whether Packall can switch mirrors on this host. */
+  canRefreshMirrors: boolean
 }
 
 const AppStateContext = React.createContext<AppState | null>(null)
@@ -493,7 +500,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       action: BatchAction,
       jobs: Job[],
       specs: { id: string; name: string; commands: string[] }[],
-      clearSelection = true
+      clearSelection = true,
+      title?: string
     ) => {
       if (specs.length > 0 && specs.some((sp) => sp.commands.some((c) => /\bsudo\b/.test(c)))) {
         let state = "ready"
@@ -514,7 +522,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const batch: Batch = {
         id: `batch-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         action,
-        jobs,
+        title,
+        // Keep each job's commands, so a failed one can be retried as it was.
+        jobs: jobs.map((j) => {
+          const spec = specs.find((sp) => sp.id === j.id)
+          return spec ? { ...j, commands: spec.commands } : j
+        }),
         done: specs.length === 0,
         startedAt: Date.now(),
       }
@@ -837,6 +850,63 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setBatches(batchesRef.current)
   }, [])
 
+  const canRefreshMirrors = refreshMirrorsCommands(distroInfo).length > 0
+
+  const retryBatch = React.useCallback(
+    async (batchId: string, refreshMirrors: boolean) => {
+      const prev = batchesRef.current.find((b) => b.id === batchId)
+      if (!prev) return
+      const failed = prev.jobs.filter((j) => j.status === "failed" && j.mirrorFailure && j.commands?.length)
+      if (failed.length === 0) return
+
+      const jobs: Job[] = []
+      const specs: { id: string; name: string; commands: string[] }[] = []
+      const add = (id: string, name: string, commands: string[], method?: string) => {
+        jobs.push({ id, name, action: prev.action, status: "queued", percent: null, method, log: [] })
+        specs.push({ id, name, commands })
+      }
+
+      if (refreshMirrors) {
+        const cmds = refreshMirrorsCommands(distroInfo)
+        if (cmds.length > 0) add("__mirrors__", "Refresh mirrors", cmds)
+      }
+      // One sync per distinct command set: pacman and yay jobs share one.
+      const synced = new Set<string>()
+      for (const j of failed) {
+        const cmds = syncCommands(j.method)
+        const key = cmds.join("\n")
+        if (synced.has(key)) continue
+        synced.add(key)
+        add(`__sync_${j.method}__`, `Sync ${syncLabel(j.method)} package databases`, cmds, j.method)
+      }
+      // A failed sync from an earlier retry is redone by the sync above.
+      for (const j of failed) {
+        if (j.id.startsWith("__sync_")) continue
+        add(j.id, j.name, j.commands ?? [], j.method)
+      }
+
+      dismissBatch(batchId)
+      await launchBatch(prev.action, jobs, specs, false, `Retry ${prev.action}`)
+    },
+    [distroInfo, dismissBatch, launchBatch]
+  )
+
+  const refreshMirrors = React.useCallback(async () => {
+    const cmds = refreshMirrorsCommands(distroInfo)
+    if (cmds.length === 0) {
+      toast.info("Packall cannot switch mirrors on this system automatically")
+      return
+    }
+    const id = "__mirrors__"
+    await launchBatch(
+      "update",
+      [{ id, name: "Refresh mirrors", action: "update", status: "queued", percent: null, log: [] }],
+      [{ id, name: "Refresh mirrors", commands: cmds }],
+      false,
+      "Refresh mirrors"
+    )
+  }, [distroInfo, launchBatch])
+
   const runPackageAction = React.useCallback(
     async (
       action: BatchAction,
@@ -995,6 +1065,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     goBack,
     checkAppUpdate,
     updatePackall,
+    retryBatch,
+    refreshMirrors,
+    canRefreshMirrors,
   }
 
   return (

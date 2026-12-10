@@ -561,6 +561,11 @@ func (m Model) viewManagers() string {
 		}
 	}
 
+	if actions.RefreshMirrors(m.host.Family) != nil {
+		b.WriteString("\n" + m.styles.Label.Render("Mirrors") + "\n")
+		b.WriteString("  " + m.styles.Subtitle.Render("downloads failing? m switches to fresh, working mirrors") + "\n")
+	}
+
 	if !SudoAvailable() {
 		b.WriteString("\n" + m.styles.Error.Render(
 			"sudo was not found — privileged installs will fail") + "\n")
@@ -593,6 +598,9 @@ func (m Model) viewJobs() string {
 	var b strings.Builder
 
 	title := titleCase(string(m.batch.Action))
+	if m.batch.Title != "" {
+		title = m.batch.Title
+	}
 	done, failed, skipped, pending := m.batch.Counts()
 	status := fmt.Sprintf("%d done", done)
 	if failed > 0 {
@@ -619,6 +627,15 @@ func (m Model) viewJobs() string {
 			if f.Err != nil {
 				b.WriteString("  " + m.styles.Failed.Render(f.Label+": "+f.Err.Error()) + "\n")
 			}
+		}
+		if len(m.batch.MirrorFailures()) > 0 {
+			b.WriteString("\n" + m.styles.Prompt.Render(
+				"Downloads failed: the package database is out of date or a mirror is broken.") + "\n")
+			hint := "r sync package databases & retry"
+			if actions.RefreshMirrors(m.host.Family) != nil {
+				hint += " · m refresh mirrors, sync & retry"
+			}
+			b.WriteString("  " + m.styles.Value.Render(hint) + "\n")
 		}
 		b.WriteString("\n" + m.styles.Subtitle.Render("esc to go back") + "\n")
 	} else if m.log.View() != "" {

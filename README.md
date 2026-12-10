@@ -49,6 +49,8 @@ curl -fsSL https://packall.pages.dev/install.sh | sh -s -- --update
   `pacman -Sy`, `apt update`, `dnf makecache` or `zypper refresh`.
 - **Updates** (`5`): every outdated package as `installed → newer`. Update one, a selection, or all with `U`.
   Arch packages only update through a full `pacman -Syu`.
+- **Failed downloads**: when an install fails because the package database is out of date or a
+  mirror is broken, Packall offers to sync and retry, or to switch to fresh mirrors first.
 
 ## Keyboard shortcuts
 
@@ -60,6 +62,8 @@ curl -fsSL https://packall.pages.dev/install.sh | sh -s -- --update
 | `i` / `u` / `x` | Install / update / remove |
 | `1`–`5` | Catalogue · Repositories · Installed · Managers (System Packages) · Updates |
 | `U` | Update every outdated package |
+| `r` / `m` | After a failed download: sync & retry / refresh mirrors, sync & retry *(TUI)* |
+| `m` | Refresh mirrors, in Managers *(TUI)* |
 | `Tab` | Move a search between Catalogue and Repositories *(TUI)* |
 | `ctrl+c` | Cancel a batch. Press again to force-stop *(TUI)* |
 | `?` | All keybindings |
