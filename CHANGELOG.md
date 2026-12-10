@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- **Sync & retry when downloads fail** — an install or update that fails with
+  "failed retrieving file … 404" usually is not a broken mirror: the local
+  package database is out of date, so it asks for a version the mirrors have
+  already deleted, and every mirror says 404. Packall now spots these failures
+  (pacman, yay/paru, apt, dnf and zypper) and offers to sync the package
+  databases and retry the failed packages. On Arch the sync is a full
+  `pacman -Syu`, because refreshing the databases without upgrading is a
+  partial upgrade, which Arch does not support. In the TUI press `r` on the
+  finished batch; in the desktop app click **Sync & retry** on the progress
+  card.
+- **Refresh mirrors** — switch to fresh, working mirrors, on its own or before
+  a retry (`m` in the TUI's Managers view or on a failed batch; **Refresh
+  Mirrors** in the desktop app's System view, or **Refresh mirrors & retry**
+  on a failed batch). On Arch the current `/etc/pacman.d/mirrorlist` is saved
+  to `mirrorlist.packall.bak` and replaced with ranked mirrors from
+  `pacman-mirrors` (Manjaro), `reflector`, or, when neither is installed,
+  archlinux.org's mirror list generator. Fedora drops dnf's cached mirror
+  choice and openSUSE forces a refresh. apt mirrors are left to the user.
+
+### Fixed
+
+- **`packall ls --installed` and `ls --system` listed nothing** — the AppImage
+  points `LD_LIBRARY_PATH`, `PATH` and the GTK/GIO module paths at its bundled
+  libraries, and every command Packall started inherited them. pacman, yay and
+  flatpak then loaded the wrong libraries and crashed ("symbol lookup error"),
+  so the package scan came back empty. That also left `search`, `info` and
+  `scan` blind to installed packages, and could break installs, updates and
+  removals started from the desktop app. Commands now run with the user's own
+  environment, with the AppImage's entries taken out.
+
+### Changed
+
+- **`packall --help` is up to date** — it lists `version`, the `uninstall`,
+  `up` and `--gui` aliases and `ls [category]`, says that `--installed` and
+  `--available` filter the catalogue (use `--system` for every package), and
+  points to `packall-tui` for the terminal app.
+
 ## 0.5.2
 
 ### Changed
