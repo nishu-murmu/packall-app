@@ -10,7 +10,6 @@ use crate::repos::{self, RepoPackage};
 use crate::updates::{check_updates, PackageUpdate};
 use serde::Serialize;
 use std::collections::BTreeMap;
-use std::process::Command;
 use tauri::{AppHandle, Emitter};
 
 #[tauri::command]
@@ -60,7 +59,7 @@ pub fn execute_package_action(
     let (bin, args) = build_action_command(&action, &packages, manager.as_deref());
     let full_command = format!("{} {}", bin, args.join(" "));
 
-    match Command::new(&bin).args(&args).output() {
+    match crate::host::command(&bin).args(&args).output() {
         Ok(output) => {
             let stdout = String::from_utf8_lossy(&output.stdout).to_string();
             let stderr = String::from_utf8_lossy(&output.stderr).to_string();

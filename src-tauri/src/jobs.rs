@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -131,7 +131,7 @@ static SUDO_PASSWORD: Mutex<Option<String>> = Mutex::new(None);
 
 #[cfg(unix)]
 pub fn is_root() -> bool {
-    Command::new("id")
+    crate::host::command("id")
         .arg("-u")
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
@@ -144,7 +144,7 @@ pub fn is_root() -> bool {
 }
 
 fn sudo_binary() -> Option<String> {
-    let out = Command::new("sh")
+    let out = crate::host::command("sh")
         .args(["-c", "command -v sudo"])
         .output()
         .ok()?;
@@ -161,7 +161,7 @@ fn sudo_binary() -> Option<String> {
 
 fn verify_password(sudo: &str, password: &str) -> bool {
     use std::io::Write;
-    let child = Command::new(sudo)
+    let child = crate::host::command(sudo)
         .args(["-S", "-k", "-p", "", "-v"])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -183,7 +183,7 @@ pub fn sudo_status() -> &'static str {
     let Some(sudo) = sudo_binary() else {
         return "unavailable";
     };
-    let passwordless = Command::new(&sudo)
+    let passwordless = crate::host::command(&sudo)
         .args(["-n", "-v"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -287,7 +287,7 @@ impl SudoShim {
     }
 
     fn env(&self) -> Vec<(String, String)> {
-        let path = std::env::var("PATH").unwrap_or_default();
+        let path = crate::host::var("PATH").unwrap_or_default();
         vec![
             ("PATH".to_string(), format!("{}:{}", self.dir.display(), path)),
             (
@@ -403,7 +403,7 @@ fn pump<R: Read + Send + 'static>(mut reader: R, tx: mpsc::Sender<String>) {
 fn terminate(child: &mut std::process::Child) {
     let pid = child.id();
     // Kill the whole process group so grandchildren (apt, dnf, ...) stop too.
-    let _ = Command::new("kill")
+    let _ = crate::host::command("kill")
         .args(["-TERM", "--", &format!("-{}", pid)])
         .status();
     let _ = child.kill();
@@ -424,11 +424,11 @@ fn run_command<F: Fn(JobEvent)>(
     emit: &F,
 ) -> bool {
     let mut cmd = if cfg!(windows) {
-        let mut c = Command::new("powershell");
+        let mut c = crate::host::command("powershell");
         c.args(["-Command", command]);
         c
     } else {
-        let mut c = Command::new("sh");
+        let mut c = crate::host::command("sh");
         c.args(["-c", command]);
         c
     };

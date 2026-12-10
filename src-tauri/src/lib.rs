@@ -1,6 +1,7 @@
 pub mod cli;
 pub mod commands;
 pub mod data;
+pub mod host;
 pub mod jobs;
 pub mod plan;
 pub mod self_update;

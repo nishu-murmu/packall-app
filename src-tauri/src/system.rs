@@ -3,7 +3,6 @@ use std::collections::HashSet;
 use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -118,7 +117,7 @@ pub fn detect_available_managers() -> Vec<PackageManagerInfo> {
 fn is_executable_in_path(cmd: &str) -> bool {
     #[cfg(unix)]
     {
-        Command::new("which")
+        crate::host::command("which")
             .arg(cmd)
             .output()
             .map(|o| o.status.success())
@@ -126,7 +125,7 @@ fn is_executable_in_path(cmd: &str) -> bool {
     }
     #[cfg(windows)]
     {
-        Command::new("where")
+        crate::host::command("where")
             .arg(cmd)
             .output()
             .map(|o| o.status.success())
@@ -137,7 +136,7 @@ fn is_executable_in_path(cmd: &str) -> bool {
 fn scan_pacman() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     if is_executable_in_path("pacman") {
-        if let Ok(output) = Command::new("pacman").args(["-Qe"]).output() {
+        if let Ok(output) = crate::host::command("pacman").args(["-Qe"]).output() {
             if output.status.success() {
                 let stdout = String::from_utf8_lossy(&output.stdout);
                 for line in stdout.lines() {
@@ -163,7 +162,7 @@ fn scan_aur() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     for aur_tool in ["paru", "yay"] {
         if is_executable_in_path(aur_tool) {
-            if let Ok(output) = Command::new(aur_tool).args(["-Qm"]).output() {
+            if let Ok(output) = crate::host::command(aur_tool).args(["-Qm"]).output() {
                 if output.status.success() {
                     let stdout = String::from_utf8_lossy(&output.stdout);
                     for line in stdout.lines() {
@@ -190,7 +189,7 @@ fn scan_aur() -> Vec<SystemPackage> {
 fn scan_flatpak() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     if is_executable_in_path("flatpak") {
-        if let Ok(output) = Command::new("flatpak")
+        if let Ok(output) = crate::host::command("flatpak")
             .args(["list", "--app", "--columns=application,name,version"])
             .output()
         {
@@ -221,7 +220,7 @@ fn scan_flatpak() -> Vec<SystemPackage> {
 fn scan_snap() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     if is_executable_in_path("snap") {
-        if let Ok(output) = Command::new("snap").args(["list"]).output() {
+        if let Ok(output) = crate::host::command("snap").args(["list"]).output() {
             if output.status.success() {
                 let stdout = String::from_utf8_lossy(&output.stdout);
                 for (idx, line) in stdout.lines().enumerate() {
@@ -247,7 +246,7 @@ fn scan_snap() -> Vec<SystemPackage> {
 fn scan_apt() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     if is_executable_in_path("dpkg-query") {
-        if let Ok(output) = Command::new("dpkg-query")
+        if let Ok(output) = crate::host::command("dpkg-query")
             .args(["-W", "-f=${Package}\t${Version}\t${Status}\n"])
             .output()
         {
@@ -277,7 +276,7 @@ fn scan_apt() -> Vec<SystemPackage> {
 fn scan_rpm() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     if is_executable_in_path("rpm") {
-        if let Ok(output) = Command::new("rpm")
+        if let Ok(output) = crate::host::command("rpm")
             .args(["-qa", "--qf", "%{NAME}\t%{VERSION}\n"])
             .output()
         {
@@ -304,7 +303,7 @@ fn scan_rpm() -> Vec<SystemPackage> {
 fn scan_brew() -> Vec<SystemPackage> {
     let mut pkgs = Vec::new();
     if is_executable_in_path("brew") {
-        if let Ok(output) = Command::new("brew").args(["list", "--versions"]).output() {
+        if let Ok(output) = crate::host::command("brew").args(["list", "--versions"]).output() {
             if output.status.success() {
                 let stdout = String::from_utf8_lossy(&output.stdout);
                 for line in stdout.lines() {
@@ -640,10 +639,10 @@ pub fn execute_multi_step_commands(steps: Vec<MultiStepCommand>) -> MultiStepAct
 
     for (index, step) in steps.into_iter().enumerate() {
         #[cfg(unix)]
-        let output_res = Command::new("sh").args(["-c", &step.command]).output();
+        let output_res = crate::host::command("sh").args(["-c", &step.command]).output();
 
         #[cfg(windows)]
-        let output_res = Command::new("powershell").args(["-Command", &step.command]).output();
+        let output_res = crate::host::command("powershell").args(["-Command", &step.command]).output();
 
         match output_res {
             Ok(output) => {

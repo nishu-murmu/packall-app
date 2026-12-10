@@ -3,7 +3,7 @@
 //! parallel, each parsed into the same shape.
 
 use serde::{Deserialize, Serialize};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 /// How long one manager's check may take. Most of them talk to the network.
@@ -182,7 +182,7 @@ fn checkers() -> Vec<Checker> {
 /// are none — so the status is ignored and whatever was printed is parsed.
 /// A check that outlives the timeout is killed and contributes nothing.
 fn run(c: &Checker) -> Vec<PackageUpdate> {
-    let Ok(mut child) = Command::new(c.tool)
+    let Ok(mut child) = crate::host::command(c.tool)
         .args(c.args)
         .env("LC_ALL", "C")
         .env("NO_COLOR", "1")

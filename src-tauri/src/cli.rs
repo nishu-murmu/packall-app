@@ -4,7 +4,6 @@ use crate::system::{
     build_action_command, detect_available_managers, detect_distro_info, scan_system_packages,
 };
 use std::collections::HashSet;
-use std::process::Command;
 
 pub fn handle_cli(args: &[String]) {
     if args.is_empty() || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
@@ -57,39 +56,45 @@ fn print_help() {
 Packall - Essential Linux Software Directory & System Package Manager
 
 USAGE:
-    packall [COMMAND] [OPTIONS]
-    packall                      Launch graphical user interface (GUI)
+    packall                          Launch the desktop app (GUI)
+    packall <COMMAND> [OPTIONS]      Run a command in the terminal
 
 COMMANDS:
-    ls, list                     List software packages
-        --installed, -i          List all installed packages (catalogue & system) with categories
-        --all, -a                List all catalogue packages with installation status
-        --system, -s             List all system packages detected across pacman/paru/flatpak/etc.
-        --category, -c <name>    Filter packages by category
-        --available              List packages available to install
-        --json                   Output results in machine-readable JSON format
+    ls, list [category]              List catalogue apps with their install status
+        -i, --installed              Only catalogue apps installed on this system
+            --available              Only catalogue apps not installed yet
+        -a, --all                    Every catalogue app (the default)
+        -c, --category <name>        Only apps in one category (see `packall categories`)
+        -s, --system                 Every package installed on this system
+                                     (pacman, AUR, flatpak, snap, apt, rpm, brew)
+            --json                   Print the result as JSON
 
-    search, find <query>         Search across catalogue software and installed system packages
-    info, show <package>         Show detailed information and install methods for a package
-    install, add <packages...>   Install one or more packages using preferred/detected manager
-        --manager, -m <mgr>      Specify package manager (paru, yay, pacman, flatpak, apt, etc.)
-    remove, rm <packages...>     Remove one or more packages from the system
-    update, upgrade [packages..] Update specified packages or run full system upgrade
-    scan, detect                 Scan host for package managers and count installed packages
-    categories, cat              List all categories with package counts
-    gui                          Explicitly launch the desktop GUI
-    help, --help, -h             Print this help message
+    search, find <query>             Search the catalogue and installed system packages
+    info, show <app>                 Show an app's details and how it installs
+    install, add <apps...>           Install apps with the best method for this system
+        -m, --manager <manager>      Use this manager (paru, yay, pacman, flatpak, apt, ...)
+    remove, rm, uninstall <pkgs...>  Remove packages with the system package manager
+    update, upgrade, up [pkgs...]    Update packages, or the whole system when none given
+    scan, detect                     Show package managers found and count installed packages
+    categories, cat                  List categories with their app counts
+    gui, --gui                       Launch the desktop app
+    version, -v, --version           Print the Packall version
+    help, -h, --help                 Print this help
 
 OPTIONS:
-    -u, --update                 Update Packall itself to the latest release
-        --check                  With --update: only check for a newer release
+    -u, --update                     Update Packall itself to the latest release
+        --check                      With --update: only check for a newer release
 
 EXAMPLES:
     packall ls --installed
-    packall ls -c development
+    packall ls development
+    packall ls --system --json
     packall search neovim
     packall install neovim discord zen-browser
     packall update
+    packall --update --check
+
+The terminal app is installed separately as `packall-tui` (see `packall-tui --help`).
 "#
     );
 }
@@ -385,7 +390,7 @@ fn handle_install(args: &[String]) {
                     println!("Installing {} via {}", entry.name, plan.method);
                     for command in &plan.commands {
                         println!("Executing: {}", command);
-                        if !report(Command::new("sh").arg("-c").arg(command).status(), "sh") {
+                        if !report(crate::host::command("sh").arg("-c").arg(command).status(), "sh") {
                             break;
                         }
                     }
@@ -410,7 +415,7 @@ fn handle_install(args: &[String]) {
     }
     let (bin, cmd_args) = build_action_command("install", &raw, manager);
     println!("Executing: {} {}", bin, cmd_args.join(" "));
-    report(Command::new(&bin).args(&cmd_args).status(), &bin);
+    report(crate::host::command(&bin).args(&cmd_args).status(), &bin);
 }
 
 fn report(status: std::io::Result<std::process::ExitStatus>, bin: &str) -> bool {
@@ -439,7 +444,7 @@ fn handle_remove(args: &[String]) {
     let (bin, cmd_args) = build_action_command("remove", args, None);
     println!("Executing: {} {}", bin, cmd_args.join(" "));
 
-    let status = Command::new(&bin).args(&cmd_args).status();
+    let status = crate::host::command(&bin).args(&cmd_args).status();
     match status {
         Ok(s) => {
             if s.success() {
@@ -456,7 +461,7 @@ fn handle_update(args: &[String]) {
     let (bin, cmd_args) = build_action_command("update", args, None);
     println!("Executing: {} {}", bin, cmd_args.join(" "));
 
-    let status = Command::new(&bin).args(&cmd_args).status();
+    let status = crate::host::command(&bin).args(&cmd_args).status();
     match status {
         Ok(s) => {
             if s.success() {
@@ -543,7 +548,7 @@ fn handle_self_update(args: &[String]) {
         "deb" | "rpm" => {
             for c in &info.commands {
                 println!("\nExecuting: {}", c);
-                match Command::new("sh").args(["-c", c]).status() {
+                match crate::host::command("sh").args(["-c", c]).status() {
                     Ok(s) if s.success() => {}
                     Ok(s) => {
                         eprintln!("Update failed with exit code: {:?}", s.code());

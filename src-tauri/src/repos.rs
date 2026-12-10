@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::Command;
 use std::sync::Mutex;
 
 pub const PACMAN_SYNC_DIR: &str = "/var/lib/pacman/sync";
@@ -375,7 +374,7 @@ pub fn search_aur(query: &str) -> Result<Vec<RepoPackage>, String> {
         return Ok(Vec::new());
     }
     let url = format!("{}{}?by=name-desc", AUR_SEARCH_URL, encode(query));
-    let output = Command::new("curl")
+    let output = crate::host::command("curl")
         .args(["-fsSL", "--max-time", "8", &url])
         .output()
         .map_err(|e| format!("could not run curl: {}", e))?;

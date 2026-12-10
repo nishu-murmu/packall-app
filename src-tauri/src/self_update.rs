@@ -12,7 +12,6 @@
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const REPO: &str = "nishu-murmu/packall-app";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -74,7 +73,7 @@ pub fn is_newer(a: &str, b: &str) -> bool {
 
 fn fetch_latest() -> Result<Release, String> {
     let url = format!("https://api.github.com/repos/{}/releases/latest", REPO);
-    let out = Command::new("curl")
+    let out = crate::host::command("curl")
         .args([
             "-fsSL",
             "--max-time",
@@ -127,7 +126,7 @@ fn appimage_path() -> Option<PathBuf> {
 }
 
 fn owned_by(cmd: &str, args: &[&str]) -> bool {
-    Command::new(cmd)
+    crate::host::command(cmd)
         .args(args)
         .output()
         .map(|o| o.status.success())
@@ -223,7 +222,7 @@ pub fn apply_appimage() -> Result<String, String> {
 fn replace_file(target: &Path, url: &str) -> Result<(), String> {
     let dir = target.parent().ok_or("bad AppImage path")?;
     let tmp = dir.join(format!(".packall-update-{}", std::process::id()));
-    let status = Command::new("curl")
+    let status = crate::host::command("curl")
         .args(["-fL", "--max-time", "600", "-o"])
         .arg(&tmp)
         .arg(url)
